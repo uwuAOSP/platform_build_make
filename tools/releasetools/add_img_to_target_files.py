@@ -548,17 +548,27 @@ def AddCustomImages(output_zip, partition_name, image_list):
   """
 
   builder = None
-  key_path = OPTIONS.info_dict.get("avb_{}_key_path".format(partition_name))
-  if key_path is not None:
-    algorithm = OPTIONS.info_dict.get("avb_{}_algorithm".format(partition_name))
-    extra_args = OPTIONS.info_dict.get(
-        "avb_{}_add_hashtree_footer_args".format(partition_name))
-    partition_size = OPTIONS.info_dict.get(
-        "avb_{}_partition_size".format(partition_name))
-
+  partition_size = OPTIONS.info_dict.get(
+      "avb_{}_partition_size".format(partition_name))
+  # A custom partition may use a hash footer (AVB_HASH_FOOTER) instead of the
+  # default hashtree footer by providing add_hash_footer_args. The explicit
+  # salt is then carried inside those args (--salt <value>).
+  hash_args = OPTIONS.info_dict.get(
+      "avb_{}_add_hash_footer_args".format(partition_name))
+  if hash_args is not None:
     builder = verity_utils.CreateCustomImageBuilder(
         OPTIONS.info_dict, partition_name, partition_size,
-        key_path, algorithm, extra_args)
+        None, None, hash_args,
+        verity_utils.VerifiedBootVersion2VerityImageBuilder.AVB_HASH_FOOTER)
+  else:
+    key_path = OPTIONS.info_dict.get("avb_{}_key_path".format(partition_name))
+    if key_path is not None:
+      algorithm = OPTIONS.info_dict.get("avb_{}_algorithm".format(partition_name))
+      extra_args = OPTIONS.info_dict.get(
+          "avb_{}_add_hashtree_footer_args".format(partition_name))
+      builder = verity_utils.CreateCustomImageBuilder(
+          OPTIONS.info_dict, partition_name, partition_size,
+          key_path, algorithm, extra_args)
 
   for img_name in image_list:
     custom_image = OutputFile(
