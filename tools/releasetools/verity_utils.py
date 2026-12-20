@@ -269,10 +269,16 @@ class VerifiedBootVersion2VerityImageBuilder(VerityImageBuilder):
     """
     add_footer = ("add_hash_footer" if self.footer_type == self.AVB_HASH_FOOTER
                   else "add_hashtree_footer")
-    cmd = [self.avbtool, add_footer,
-           "--partition_size", str(self.partition_size),
-           "--partition_name", self.partition_name,
-           "--image", out_file]
+    if not self.partition_size:
+      cmd = [self.avbtool, add_footer,
+             "--dynamic_partition_size",
+             "--partition_name", self.partition_name,
+             "--image", out_file]
+    else:
+      cmd = [self.avbtool, add_footer,
+             "--partition_size", str(self.partition_size),
+             "--partition_name", self.partition_name,
+             "--image", out_file]
     if self.key_path and self.algorithm:
       cmd.extend(["--key", self.key_path, "--algorithm", self.algorithm])
     if self.salt:
@@ -286,19 +292,22 @@ class VerifiedBootVersion2VerityImageBuilder(VerityImageBuilder):
 
 
 def CreateCustomImageBuilder(info_dict, partition_name, partition_size,
-                             key_path, algorithm, signing_args):
+                             key_path, algorithm, signing_args,
+                             footer_type=None, salt=None):
   builder = None
   if info_dict.get("avb_enable") == "true":
+    if footer_type is None:
+      footer_type = VerifiedBootVersion2VerityImageBuilder.AVB_HASHTREE_FOOTER
     builder = VerifiedBootVersion2VerityImageBuilder(
         partition_name,
         partition_size,
-        VerifiedBootVersion2VerityImageBuilder.AVB_HASHTREE_FOOTER,
+        footer_type,
         info_dict.get("avb_avbtool"),
         key_path,
         algorithm,
-        # Salt is None because custom images have no fingerprint property to be
-        # used as the salt.
-        None,
+        # Salt is used to generate the hash footer digest. Custom images have no
+        # fingerprint property, so the device provides an explicit salt.
+        salt,
         signing_args)
 
   return builder

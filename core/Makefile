@@ -4762,10 +4762,13 @@ INSTALLED_CUSTOMIMAGES_TARGET :=
 ifneq ($(strip $(BOARD_CUSTOMIMAGES_PARTITION_LIST)),)
 INTERNAL_AVB_CUSTOMIMAGES_SIGNING_ARGS :=
 BOARD_AVB_CUSTOMIMAGES_PARTITION_LIST :=
-# If BOARD_AVB_$(call to-upper,$(partition))_KEY_PATH is set, the image will be included in
-# BOARD_AVB_CUSTOMIMAGES_PARTITION_LIST, otherwise the image won't be AVB signed.
+# A partition is included in BOARD_AVB_CUSTOMIMAGES_PARTITION_LIST when it has any
+# AVB footer configuration: a key (chain descriptor), add_hash_footer_args
+# (hash descriptor) or add_hashtree_footer_args (hashtree descriptor).
 $(foreach partition,$(BOARD_CUSTOMIMAGES_PARTITION_LIST), \
-	$(if $(BOARD_AVB_$(call to-upper,$(partition))_KEY_PATH), \
+	$(if $(or $(BOARD_AVB_$(call to-upper,$(partition))_KEY_PATH), \
+	$(BOARD_AVB_$(call to-upper,$(partition))_ADD_HASH_FOOTER_ARGS), \
+	$(BOARD_AVB_$(call to-upper,$(partition))_ADD_HASHTREE_FOOTER_ARGS)), \
 	$(eval BOARD_AVB_CUSTOMIMAGES_PARTITION_LIST += $(partition)) \
 	$(eval BOARD_$(call to-upper,$(partition))_IMAGE_LIST := $(BOARD_AVB_$(call to-upper,$(partition))_IMAGE_LIST))))
 
@@ -4779,15 +4782,25 @@ $(3): $(1) $(INTERNAL_USERIMAGES_DEPS)
 	mkdir -p $(dir $(3))
 	cp $(1) $(3)
 ifeq ($(BOARD_AVB_ENABLE),true)
+ifeq ($(BOARD_AVB_$(call to-upper,$(2))_ADD_HASH_FOOTER_ARGS),)
 	PATH=$(INTERNAL_USERIMAGES_BINARY_PATHS):$$$$PATH \
           $(AVBTOOL) add_hashtree_footer \
           --image $(3) \
-          --key $(BOARD_AVB_$(call to-upper,$(2))_KEY_PATH) \
-          --algorithm $(BOARD_AVB_$(call to-upper,$(2))_ALGORITHM) \
+          $(if $(BOARD_AVB_$(call to-upper,$(2))_KEY_PATH),--key $(BOARD_AVB_$(call to-upper,$(2))_KEY_PATH) --algorithm $(BOARD_AVB_$(call to-upper,$(2))_ALGORITHM)) \
           $(call get-partition-size-argument,$(BOARD_AVB_$(call to-upper,$(2))_PARTITION_SIZE)) \
           --partition_name $(2) \
           $(INTERNAL_AVB_CUSTOMIMAGES_SIGNING_ARGS) \
           $(BOARD_AVB_$(call to-upper,$(2))_ADD_HASHTREE_FOOTER_ARGS)
+else
+	PATH=$(INTERNAL_USERIMAGES_BINARY_PATHS):$$$$PATH \
+          $(AVBTOOL) add_hash_footer \
+          --image $(3) \
+          $(if $(BOARD_AVB_$(call to-upper,$(2))_KEY_PATH),--key $(BOARD_AVB_$(call to-upper,$(2))_KEY_PATH) --algorithm $(BOARD_AVB_$(call to-upper,$(2))_ALGORITHM)) \
+          $(call get-partition-size-argument,$(BOARD_AVB_$(call to-upper,$(2))_PARTITION_SIZE)) \
+          --partition_name $(2) \
+          $(INTERNAL_AVB_CUSTOMIMAGES_SIGNING_ARGS) \
+          $(BOARD_AVB_$(call to-upper,$(2))_ADD_HASH_FOOTER_ARGS)
+endif
 endif
 INSTALLED_CUSTOMIMAGES_TARGET += $(3)
 endef
@@ -5103,11 +5116,11 @@ $(eval part := $(1))
 $(eval PART=$(call to-upper,$(part)))
 $(eval _rollback_index_location := BOARD_AVB_$(PART)_ROLLBACK_INDEX_LOCATION)
 $(eval _key_path := BOARD_AVB_$(PART)_KEY_PATH)
-$(if $($(_rollback_index_location)),,$(error $(_rollback_index_location) is not defined))
-$(if $($(_key_path)),,$(error $(_key_path) is not defined))
-
+$(if $($(_key_path)),$(if $($(_rollback_index_location)),,$(error $(_rollback_index_location) is not defined)))
+ifneq ($(strip $($(_key_path))),)
 INTERNAL_AVB_MAKE_VBMETA_IMAGE_ARGS += \
     --chain_partition $(part):$($(_rollback_index_location)):$(AVB_CHAIN_KEY_DIR)/$(part).avbpubkey
+endif
 endef
 
 ifdef INSTALLED_BOOTIMAGE_TARGET
@@ -6251,6 +6264,7 @@ ifneq (,$(strip $(BOARD_AVB_CUSTOMIMAGES_PARTITION_LIST)))
 	$(hide) $(foreach partition,$(BOARD_AVB_CUSTOMIMAGES_PARTITION_LIST), \
 	    echo "avb_$(partition)_key_path=$(BOARD_AVB_$(call to-upper,$(partition))_KEY_PATH)"  >> $@; \
 	    echo "avb_$(partition)_algorithm=$(BOARD_AVB_$(call to-upper,$(partition))_ALGORITHM)"  >> $@; \
+	    echo "avb_$(partition)_add_hash_footer_args=$(BOARD_AVB_$(call to-upper,$(partition))_ADD_HASH_FOOTER_ARGS)"  >> $@; \
 	    echo "avb_$(partition)_add_hashtree_footer_args=$(BOARD_AVB_$(call to-upper,$(partition))_ADD_HASHTREE_FOOTER_ARGS)"  >> $@; \
 	    echo "avb_$(partition)_rollback_index_location=$(BOARD_AVB_$(call to-upper,$(partition))_ROLLBACK_INDEX_LOCATION)"  >> $@; \
 	    echo "avb_$(partition)_partition_size=$(BOARD_AVB_$(call to-upper,$(partition))_PARTITION_SIZE)"  >> $@; \
