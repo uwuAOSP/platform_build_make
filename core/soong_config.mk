@@ -682,6 +682,7 @@ $(call add_json_map, PartitionVarsForSoongMigrationOnlyDoNotUse)
   $(call add_json_str, BoardF2fsPackedSsa, $(BOARD_F2FS_PACKED_SSA))
 
   $(call add_json_str, ReleaseToolsExtensionDir, $(firstword $(TARGET_RELEASETOOLS_EXTENSIONS) $(TARGET_DEVICE_DIR)/../common))
+  $(call add_json_str, TargetOtaAssertDevice, $(TARGET_OTA_ASSERT_DEVICE))
 
   $(call add_json_list, BoardPartialOtaUpdatePartitionsList, $(BOARD_PARTIAL_OTA_UPDATE_PARTITIONS_LIST))
   $(call add_json_str, BoardFlashBlockSize, $(BOARD_FLASH_BLOCK_SIZE))
